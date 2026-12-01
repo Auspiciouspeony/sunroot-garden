@@ -1,0 +1,121 @@
+// Sunroot Garden — deterministic screenshot scenes for `?shot=<name>&seed=N`.
+// One clear job: set up a garden that shows the game at its best, so the
+// screenshots the entry hands in are real renders of real game states.
+import { CROPS, CROP_ORDER } from './config.js';
+
+// Plant a crop at a growth stage with a moisture level, directly.
+function setPlot(game, bed, plot, cropId, growth, moisture = 80) {
+  const cell = game.beds[bed][plot];
+  cell.crop = cropId;
+  cell.growth = growth;
+  cell.moisture = moisture;
+  cell.pests = false;
+  cell.wilted = false;
+  cell.dryDays = 0;
+}
+
+export function applyShot(game, input, name, seed) {
+  const put = (fn) => fn();
+  if (name === 'cover') {
+    // Day 6, Spring: beds full of crops at every stage, can in hand.
+    game.day = 6;
+    game.coins = 47;
+    game.earned = 63;
+    game.seeds = { radish: 3, lettuce: 2, carrot: 2, tomato: 1, pumpkin: 0 };
+    game.harvest = { radish: 4, lettuce: 2, carrot: 1, tomato: 0, pumpkin: 0 };
+    game.harvestedCount = 7;
+    game.selectedSeed = 'tomato';
+    game.tool = 'can';
+    put(() => {
+      setPlot(game, 0, 0, 'radish', 1, 90);
+      setPlot(game, 0, 1, 'radish', 1, 60);
+      setPlot(game, 0, 2, 'lettuce', 1, 85);
+      setPlot(game, 0, 3, 'lettuce', 2, 40);
+      setPlot(game, 0, 4, 'carrot', 2, 75);
+      setPlot(game, 0, 5, 'carrot', 1, 30);
+      setPlot(game, 1, 0, 'tomato', 2, 80);
+      setPlot(game, 1, 1, 'tomato', 3, 65);
+      setPlot(game, 1, 2, 'tomato', 1, 90);
+      setPlot(game, 1, 3, 'lettuce', 2, 55);
+      setPlot(game, 1, 4, 'radish', 1, 70);
+      setPlot(game, 1, 5, 'carrot', 2, 45);
+      setPlot(game, 2, 0, 'pumpkin', 1, 85);
+      setPlot(game, 2, 1, 'pumpkin', 2, 60);
+      setPlot(game, 2, 2, 'tomato', 3, 70);
+      setPlot(game, 2, 3, 'carrot', 2, 80);
+      setPlot(game, 2, 4, 'lettuce', 1, 35);
+      setPlot(game, 2, 5, 'radish', 1, 90);
+      // One thirsty plot the can is about to water.
+      game.beds[0][5].moisture = 12;
+    });
+    // The can hovers over the thirsty carrot plot.
+    input.mouse = { x: 500, y: 210, inside: true };
+    input.hover = { bed: 0, plot: 5 };
+    game.message = 'Watering can in hand — this carrot is thirsty!';
+    return true;
+  }
+  if (name === 'growth') {
+    // Day 3, Spring: young sprouts everywhere, rain just fell.
+    game.day = 3;
+    game.weather = 'rain';
+    game.lastRain = true;
+    game.coins = 24;
+    game.earned = 10;
+    game.seeds = { radish: 4, lettuce: 2, carrot: 1, tomato: 1, pumpkin: 0 };
+    game.harvest = { radish: 2, lettuce: 0, carrot: 0, tomato: 0, pumpkin: 0 };
+    game.harvestedCount = 2;
+    game.selectedSeed = 'radish';
+    game.tool = 'seed';
+    put(() => {
+      setPlot(game, 0, 0, 'radish', 0, 95);
+      setPlot(game, 0, 1, 'radish', 0, 95);
+      setPlot(game, 0, 2, 'lettuce', 0, 95);
+      setPlot(game, 0, 3, 'lettuce', 1, 90);
+      setPlot(game, 0, 4, 'carrot', 0, 95);
+      setPlot(game, 1, 0, 'tomato', 0, 95);
+      setPlot(game, 1, 1, 'tomato', 1, 90);
+      setPlot(game, 1, 2, 'carrot', 1, 90);
+      setPlot(game, 2, 0, 'pumpkin', 0, 95);
+      setPlot(game, 2, 1, 'radish', 0, 90);
+    });
+    game.message = 'Rain fell overnight — every bed is watered.';
+    return true;
+  }
+  if (name === 'harvest') {
+    // Day 12, Summer: ripe tomatoes and carrots, baskets filling up.
+    game.day = 12;
+    game.coins = 148;
+    game.earned = 186;
+    game.seeds = { radish: 1, lettuce: 1, carrot: 3, tomato: 2, pumpkin: 1 };
+    game.harvest = { radish: 9, lettuce: 5, carrot: 6, tomato: 4, pumpkin: 0 };
+    game.harvestedCount = 24;
+    game.selectedSeed = 'pumpkin';
+    game.tool = 'seed';
+    put(() => {
+      setPlot(game, 0, 0, 'tomato', 3, 70);
+      setPlot(game, 0, 1, 'tomato', 3, 65);
+      setPlot(game, 0, 2, 'carrot', 2, 80);
+      setPlot(game, 0, 3, 'carrot', 2, 75);
+      setPlot(game, 0, 4, 'tomato', 2, 60);
+      setPlot(game, 0, 5, 'lettuce', 2, 55);
+      setPlot(game, 1, 0, 'pumpkin', 3, 70);
+      setPlot(game, 1, 1, 'pumpkin', 4, 60);
+      setPlot(game, 1, 2, 'tomato', 3, 70);
+      setPlot(game, 1, 3, 'carrot', 2, 65);
+      setPlot(game, 1, 4, 'lettuce', 2, 50);
+      setPlot(game, 1, 5, 'tomato', 3, 70);
+      setPlot(game, 2, 0, 'carrot', 2, 80);
+      setPlot(game, 2, 1, 'pumpkin', 2, 75);
+      setPlot(game, 2, 2, 'pumpkin', 3, 65);
+      setPlot(game, 2, 3, 'tomato', 3, 70);
+      setPlot(game, 2, 4, 'tomato', 2, 60);
+      setPlot(game, 2, 5, 'lettuce', 2, 55);
+    });
+    game.message = 'Harvested Tomato for 32 coins — season bonus!';
+    return true;
+  }
+  if (name === 'title') {
+    return 'title';
+  }
+  return false;
+}
