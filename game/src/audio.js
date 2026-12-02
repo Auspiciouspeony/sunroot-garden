@@ -62,8 +62,10 @@ export const sfx = {
   water() { splash(); tone(300, 0.05, 0.15, 'sine', 0.05); },
   harvest() { tone(660, 0, 0.1, 'triangle', 0.12); tone(880, 0.08, 0.1, 'triangle', 0.12); tone(1320, 0.16, 0.16, 'triangle', 0.1); },
   coin() { tone(990, 0, 0.09, 'square', 0.06); tone(1320, 0.07, 0.14, 'square', 0.05); },
+  order() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.07, 0.14, 'triangle', 0.1)); },
   error() { tone(160, 0, 0.16, 'sawtooth', 0.07); },
   day() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.16, 'triangle', 0.1)); },
   rain() { splash(); splash(); },
+  pest() { tone(220, 0, 0.1, 'square', 0.06); tone(180, 0.1, 0.12, 'square', 0.06); },
   click() { tone(440, 0, 0.05, 'triangle', 0.07); },
 };

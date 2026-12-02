@@ -3,8 +3,8 @@
 // URL over CDP, waits for window.__shotReady, then either saves a JPEG
 // screenshot or runs a scripted playtest (real mouse/keyboard events).
 // Usage:
-//   node shot.mjs <url> <out.jpg> [width] [height]
-//   node shot.mjs --playtest <url> [script.json]
+//   node shot.mjs <url> <out.jpg>
+//   node shot.mjs --playtest <url>
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
@@ -101,9 +101,9 @@ async function click(send, x, y) {
   await sleep(150);
 }
 
-async function key(send, k, keyCode) {
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: keyCode ?? k, text: k });
-  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: keyCode ?? k });
+async function key(send, k, code) {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: code ?? k, text: k });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: code ?? k });
   await sleep(150);
 }
 
@@ -111,6 +111,11 @@ async function screenshot(send, out) {
   const res = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
   writeFileSync(out, Buffer.from(res.result.data, 'base64'));
 }
+
+// Plot centres in the new 4-bed layout (1280x720): bed 0 plot 0 is (300,136),
+// bed 1 plot 0 is (837,136); the seed cards sit at x~100, tools at y~566.
+const P00 = [300, 136];
+const P10 = [837, 136];
 
 const args = process.argv.slice(2);
 if (args[0] === '--playtest') {
@@ -125,33 +130,37 @@ if (args[0] === '--playtest') {
       return { day: g.day, coins: g.coins, earned: g.earned, seeds: g.seeds,
         harvest: g.harvest, harvested: g.harvestedCount, planted: g.plantedCount,
         watered: g.wateredCount, tool: g.tool, selected: g.selectedSeed,
-        msg: g.message, over: g.over, won: g.won,
-        plots: g.beds.flat().map((c) => c.crop ? \`\${c.crop}:\${c.growth}/\${c.moisture}\${c.pests ? '!pest' : ''}\${c.wilted ? '!wilt' : ''}\` : \`empty:\${c.moisture}\`).join(' ') };
+        orders: g.orders.map((o) => \`\${o.crop}x\${o.qty}->\${o.reward}\${o.filled ? 'F' : ''}\`).join(','),
+        ordersFilled: g.ordersFilled, compost: g.compost, goldenCan: g.goldenCan,
+        weather: g.weather, msg: g.message, over: g.over, won: g.won,
+        plots: g.beds.flat().map((c) => c.crop ? \`\${c.crop}:\${c.growth}/\${c.moisture}\${c.pests ? '!' + c.pests : ''}\${c.wilted ? '!wilt' : ''}\${c.fertilized ? '+comp' : ''}\` : \`empty:\${c.moisture}\`).join(' ') };
     })()`);
     console.log('start:', JSON.stringify(await snap()));
     // Start the game from the title screen.
     await key(send, ' ', 'Space');
     console.log('after start:', JSON.stringify(await snap()));
-    // Plant a radish (seed 1 selected by default) in bed A plot 1 (x~300,y~180).
-    await click(send, 300, 180);
+    // Plant a radish (seed 1 selected by default) in bed A plot 1.
+    await click(send, ...P00);
     console.log('after plant:', JSON.stringify(await snap()));
     // Water it: Q then click the same plot.
     await key(send, 'q', 'KeyQ');
-    await click(send, 300, 180);
+    await click(send, ...P00);
     console.log('after water:', JSON.stringify(await snap()));
-    // End day twice (N key): radish grows 1 day -> ripe.
+    // End day: radish grows 1 day -> ripe.
     await key(send, 'n', 'KeyN');
     console.log('after day 2:', JSON.stringify(await snap()));
-    await key(send, 'n', 'KeyN');
-    console.log('after day 3:', JSON.stringify(await snap()));
     // Click the ripe radish to harvest.
-    await click(send, 300, 180);
+    await click(send, ...P00);
     console.log('after harvest:', JSON.stringify(await snap()));
-    // Buy a pumpkin seed (card 5, empty -> buys) and plant it in bed B.
-    await click(send, 122, 502);
+    // Buy a pumpkin seed (card 7) and plant it in bed B plot 1.
+    await click(send, 100, 503);
     console.log('after pumpkin card:', JSON.stringify(await snap()));
-    await click(send, 590, 180);
+    await click(send, ...P10);
     console.log('after pumpkin plant:', JSON.stringify(await snap()));
+    // Compost it: C then click the same plot (starts with 1 bag).
+    await key(send, 'c', 'KeyC');
+    await click(send, ...P10);
+    console.log('after compost:', JSON.stringify(await snap()));
     // End days until the season ends (day 21 -> over). Cap at 25 presses.
     for (let i = 0; i < 25; i++) {
       const s = await snap();
@@ -173,9 +182,9 @@ if (args[0] === '--playtest') {
   process.exit(0);
 }
 
-const [url, out, wArg, hArg] = args;
+const [url, out] = args;
 if (!url || !out) {
-  console.error('usage: node shot.mjs <url> <out.jpg> [width] [height]  OR  node shot.mjs --playtest <url>');
+  console.error('usage: node shot.mjs <url> <out.jpg>  OR  node shot.mjs --playtest <url>');
   process.exit(2);
 }
 const { chrome, ws, send, errors } = await launch(url);

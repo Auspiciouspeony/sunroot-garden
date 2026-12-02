@@ -3,11 +3,13 @@
 // game over), the best score, and the deterministic `?shot=` scenes.
 // The game is exposed as window.__sunroot so the headless playtest driver
 // can read the live state and prove the game plays.
-import { computeLayout, render, W, H } from './render.js';
+import { render, W, H } from './render.js';
 import { endDay, newGame, score } from './state.js';
 import { createInput } from './input.js';
 import { applyShot } from './shots.js';
 import { sfx, toggleMute } from './audio.js';
+import { makeParticles, stepParticles } from './particles.js';
+
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') ?? 7) || 7;
 const shotName = params.get('shot');
@@ -25,7 +27,7 @@ try {
 }
 window.__sunroot = game;
 
-const layout = computeLayout();
+const particles = makeParticles();
 let screen = 'title';
 
 const hooks = {
@@ -70,7 +72,7 @@ const hooks = {
   },
 };
 
-const { input, attach } = createInput(game, layout, hooks);
+const { input, attach } = createInput(game, hooks, particles);
 attach(canvas);
 
 function restart() {
@@ -94,9 +96,13 @@ if (shotName) {
 // Mute button label reflects the flag; the canvas button is drawn by render.
 window.__shotReady = false;
 let firstFrame = true;
+let lastT = 0;
 
 function frame(t) {
-  render(ctx, game, layout, input, screen, t);
+  const dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0.016;
+  lastT = t;
+  stepParticles(particles, dt);
+  render(ctx, game, input, screen, particles, t);
   if (firstFrame) {
     firstFrame = false;
     // Let the browser paint once, then tell the screenshot driver we are ready.

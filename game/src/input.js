@@ -1,61 +1,74 @@
 // Sunroot Garden — mouse and keyboard input.
 // One clear job: turn pointer and key events into game actions, and keep
 // the hovered plot, the cursor position and the selected tool up to date.
-import { CROPS, CROP_ORDER } from './config.js';
-import { buySeed, clickPlot } from './state.js';
+import { CROPS, CROP_ORDER, COMPOST_COST, GOLDEN_CAN_COST } from './config.js';
+import { buyCompost, buyGoldenCan, buySeed, clickPlot, fillOrder } from './state.js';
+import { ENDDAY, MUTE, goldenCanRect, orderRect, plotAtPoint, plotRect, pointIn, shopCardRect, toolRect } from './layout.js';
 import { sfx, toggleMute } from './audio.js';
+import { burst, droplets, floatText } from './particles.js';
 
-export function createInput(game, layout, hooks) {
+export function createInput(game, hooks, particles) {
   const input = {
     mouse: { x: -100, y: -100, inside: false },
     hover: null, // { bed, plot } | null
   };
 
-  function plotAtPoint(x, y) {
-    for (let b = 0; b < layout.beds.length; b++) {
-      for (let p = 0; p < layout.beds[b].length; p++) {
-        const r = layout.beds[b][p];
-        if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return { bed: b, plot: p };
-      }
-    }
-    return null;
-  }
-
-  function seedCardAtPoint(x, y) {
-    for (const card of layout.seedCards) {
-      if (x >= card.x && x <= card.x + card.w && y >= card.y && y <= card.y + card.h) return card.id;
-    }
-    return null;
-  }
-
-  function buttonAtPoint(x, y) {
-    for (const name of Object.keys(layout.buttons)) {
-      const r = layout.buttons[name];
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return name;
-    }
-    return null;
-  }
-
   function toGameCoords(event, canvas) {
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
     return {
-      x: (event.clientX - rect.left) * scaleX,
-      y: (event.clientY - rect.top) * scaleY,
+      x: (event.clientX - rect.left) * (canvas.width / rect.width),
+      y: (event.clientY - rect.top) * (canvas.height / rect.height),
     };
   }
 
-  function actOnPlot(gameState, bed, plot) {
-    const before = JSON.stringify([gameState.coins, gameState.harvestedCount]);
-    const msg = clickPlot(gameState, bed, plot);
-    gameState.message = msg;
-    const after = JSON.stringify([gameState.coins, gameState.harvestedCount]);
-    if (msg.includes('Harvested')) sfx.harvest();
-    else if (msg.includes('Watered')) sfx.water();
-    else if (msg.includes('planted')) sfx.plant();
-    else if (msg.includes('Aphids')) sfx.click();
-    else if (before === after && msg.includes('already')) sfx.error();
+  function seedCardAtPoint(x, y) {
+    for (let i = 0; i < CROP_ORDER.length; i++) {
+      if (pointIn(shopCardRect(i), x, y)) return CROP_ORDER[i];
+    }
+    return null;
+  }
+
+  function orderAtPoint(x, y) {
+    for (let i = 0; i < game.orders.length; i++) {
+      if (pointIn(orderRect(i), x, y)) return game.orders[i];
+    }
+    return null;
+  }
+
+  function toolAtPoint(x, y) {
+    for (const id of ['seed', 'can', 'shovel', 'compost']) {
+      if (pointIn(toolRect(id), x, y)) return id;
+    }
+    return null;
+  }
+
+  function actOnPlot(bed, plot) {
+    const before = game.coins;
+    const msg = clickPlot(game, bed, plot);
+    game.message = msg;
+    const r = plotRect(bed, plot);
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    if (msg.startsWith('Harvested')) {
+      const earned = game.coins - before;
+      burst(particles, cx, cy, '#ffd94d', 16);
+      floatText(particles, cx, r.y + 10, `+${earned}c`);
+      sfx.harvest();
+      sfx.coin();
+    } else if (msg.startsWith('Watered') || msg.startsWith('Golden can')) {
+      droplets(particles, cx, cy);
+      sfx.water();
+    } else if (msg.includes('planted')) {
+      burst(particles, cx, cy + 10, '#7bc96f', 8);
+      sfx.plant();
+    } else if (msg.includes('Compost')) {
+      burst(particles, cx, cy, '#8fce6e', 10);
+      sfx.plant();
+    } else if (msg.includes('Aphids') || msg.includes('Slug')) {
+      sfx.pest();
+    } else if (msg.includes('already') || msg.startsWith('Need') || msg.startsWith('No ')) {
+      sfx.error();
+    }
     hooks.onAction();
   }
 
@@ -77,9 +90,12 @@ export function createInput(game, layout, hooks) {
           hooks.onAdvance();
           return;
         }
-        const button = buttonAtPoint(p.x, p.y);
-        if (button) {
-          hooks.onButton(button);
+        if (pointIn(MUTE, p.x, p.y)) {
+          hooks.onButton('mute');
+          return;
+        }
+        if (pointIn(ENDDAY, p.x, p.y)) {
+          hooks.onButton('endDay');
           return;
         }
         const seedId = seedCardAtPoint(p.x, p.y);
@@ -99,20 +115,61 @@ export function createInput(game, layout, hooks) {
           hooks.onAction();
           return;
         }
-        const tool = layout.tools.find((t) => p.x >= t.x && p.x <= t.x + t.w && p.y >= t.y && p.y <= t.y + t.h);
+        const tool = toolAtPoint(p.x, p.y);
         if (tool) {
-          game.tool = tool.id;
-          game.message = tool.id === 'can'
-            ? 'Watering can in hand — click a bed to water it.'
-            : tool.id === 'shovel'
-              ? 'Shovel in hand — click a plot to clear it.'
-              : 'Seeds in hand — click a bed to plant.';
-          sfx.click();
+          game.tool = tool;
+          const messages = {
+            seed: 'Seeds in hand — click a bed to plant.',
+            can: game.goldenCan
+              ? 'Golden can in hand — waters three plots at once!'
+              : 'Watering can in hand — click a bed to water it.',
+            shovel: 'Shovel in hand — click a plot to clear it.',
+            compost: game.compost > 0
+              ? 'Compost in hand — click a growing crop to feed it.'
+              : `No compost left — a bag costs ${COMPOST_COST} coins. Click to buy.`,
+          };
+          if (tool === 'compost' && game.compost <= 0) {
+            const msg = buyCompost(game);
+            game.message = msg;
+            if (msg.startsWith('Need')) sfx.error();
+            else sfx.click();
+          } else {
+            game.message = messages[tool];
+            sfx.click();
+          }
+          hooks.onAction();
+          return;
+        }
+        if (pointIn(goldenCanRect(), p.x, p.y)) {
+          const msg = buyGoldenCan(game);
+          game.message = msg;
+          if (msg.startsWith('Need') || msg.includes('already')) sfx.error();
+          else sfx.coin();
+          hooks.onAction();
+          return;
+        }
+        const order = orderAtPoint(p.x, p.y);
+        if (order) {
+          if (order.filled) {
+            game.message = 'That order is already filled — a fresh one comes tomorrow.';
+            sfx.click();
+          } else {
+            const reward = fillOrder(game, order.id);
+            if (reward > 0) {
+              game.message = `Order filled — ${CROPS[order.crop].name} sold for ${reward} coins!`;
+              const r = orderRect(game.orders.indexOf(order));
+              burst(particles, r.x + r.w / 2, r.y + r.h / 2, '#ffd94d', 12);
+              sfx.order();
+            } else {
+              game.message = `Need ${order.qty - (game.harvest[order.crop] ?? 0)} more ${CROPS[order.crop].name} in the basket.`;
+              sfx.error();
+            }
+          }
           hooks.onAction();
           return;
         }
         const plot = plotAtPoint(p.x, p.y);
-        if (plot) actOnPlot(game, plot.bed, plot.plot);
+        if (plot) actOnPlot(plot.bed, plot.plot);
       });
       window.addEventListener('keydown', (event) => {
         if (event.repeat) return;
@@ -127,7 +184,7 @@ export function createInput(game, layout, hooks) {
           if (key === ' ' || key === 'enter') hooks.onAdvance();
           return;
         }
-        const seedIndex = ['1', '2', '3', '4', '5'].indexOf(key);
+        const seedIndex = ['1', '2', '3', '4', '5', '6', '7'].indexOf(key);
         if (seedIndex >= 0) {
           const id = CROP_ORDER[seedIndex];
           game.selectedSeed = id;
@@ -139,7 +196,9 @@ export function createInput(game, layout, hooks) {
         }
         if (key === 'q') {
           game.tool = 'can';
-          game.message = 'Watering can in hand — click a bed to water it.';
+          game.message = game.goldenCan
+            ? 'Golden can in hand — waters three plots at once!'
+            : 'Watering can in hand — click a bed to water it.';
           sfx.click();
           hooks.onAction();
           return;
@@ -147,6 +206,20 @@ export function createInput(game, layout, hooks) {
         if (key === 'e') {
           game.tool = 'shovel';
           game.message = 'Shovel in hand — click a plot to clear it.';
+          sfx.click();
+          hooks.onAction();
+          return;
+        }
+        if (key === 'c') {
+          if (game.compost > 0) {
+            game.tool = 'compost';
+            game.message = 'Compost in hand — click a growing crop to feed it.';
+          } else {
+            const msg = buyCompost(game);
+            game.message = msg;
+            if (msg.startsWith('Need')) sfx.error();
+            else sfx.click();
+          }
           sfx.click();
           hooks.onAction();
           return;
