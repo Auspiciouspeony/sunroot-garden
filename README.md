@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-gardening-game-20261201-2200/Auspiciouspeony/sunroot-garden/rank.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
 [![reward](https://make.fun/badge/best-gardening-game-20261201-2200/Auspiciouspeony/sunroot-garden/reward.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
 
-**Sunroot Garden** — a gardening game. Grow a garden through Spring, Summer and Autumn: 21 days to earn 600 coins from your harvests. Plant five crops that pay off on different schedules, keep the soil watered, brush off aphids, and time your planting so each crop ripens in its own season — in-season crops pay double.
+**Sunroot Garden** — a gardening game. Grow a garden through Spring, Summer and Autumn: 21 days to earn 600 coins from your harvests. Plant five crops that pay off on different schedules, keep the soil watered, brush off aphids, and time your planting so each crop ripens in its own season — in-season crops pay double. A scarecrow stands guard in the garden and aphids strike half as often while it does.
 
 ## Run it
 
@@ -20,7 +20,7 @@ Then open http://localhost:8080 — keyboard and mouse, desktop Chrome. No build
 - **Water:** press Q (or click the can) and click a bed. Dry soil stops growth; two dry days in a row wilts a crop.
 - **Harvest:** ripe crops glow gold — click them to sell. A crop pays double in its own season.
 - **End the day:** press N (or the End Day button) to grow crops, dry the soil and roll the weather. Rain waters every bed for free.
-- **Pests:** aphids sometimes strike overnight — click the crop to brush them off before they eat its growth.
+- **Pests:** aphids sometimes strike overnight — click the crop to brush them off before they eat its growth. The scarecrow halves the odds.
 - **Win:** earn 600 coins by the end of day 21.
 
 `?seed=N` replays a deterministic run; `?shot=cover|growth|harvest|title&seed=7` stages the four screenshots in `screenshots/`.
@@ -30,7 +30,10 @@ Then open http://localhost:8080 — keyboard and mouse, desktop Chrome. No build
 - `game/index.html` — the page; `game/src/main.js` boots the game and the frame loop.
 - `game/src/config.js` — crops, seasons, economy and tuning.
 - `game/src/state.js` — the garden's rules: planting, watering, growth, pests, harvest, the shop, the day end.
-- `game/src/render.js` — all canvas drawing: beds, crops at every growth stage, the seed and harvest inventories, the season calendar.
+- `game/src/render.js` — the frame: HUD, seed and harvest inventories, the season calendar, the raised beds.
+- `game/src/plants.js` — one crop per plot, drawn recognisable at every stage: bulb, leafy head, feathery tops, vine, pumpkin.
+- `game/src/scenery.js` — the garden around the beds: sky, pond, stone path, flower border, butterflies and the scarecrow.
+- `game/src/dimensions.js` — the 1280×720 playfield size, shared by the renderer and the scenery.
 - `game/src/input.js` — mouse and keyboard input.
 - `game/src/audio.js` — synthesised WebAudio sounds (no audio files).
 - `game/src/random.js` — deterministic random numbers.

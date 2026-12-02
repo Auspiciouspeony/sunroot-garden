@@ -1,6 +1,8 @@
 // Sunroot Garden — boot and the frame loop.
 // One clear job: own the canvas, the screen state (title / playing /
 // game over), the best score, and the deterministic `?shot=` scenes.
+// The game is exposed as window.__sunroot so the headless playtest driver
+// can read the live state and prove the game plays.
 import { computeLayout, render, W, H } from './render.js';
 import { endDay, newGame, score } from './state.js';
 import { createInput } from './input.js';
@@ -21,6 +23,7 @@ try {
 } catch {
   game.best = 0;
 }
+window.__sunroot = game;
 
 const layout = computeLayout();
 let screen = 'title';
@@ -79,7 +82,6 @@ function restart() {
 }
 
 // Deterministic screenshot scenes: jump straight into a set-up garden.
-let shotApplied = false;
 if (shotName) {
   const result = applyShot(game, input, shotName, seed);
   if (result === 'title') {
@@ -87,7 +89,6 @@ if (shotName) {
   } else if (result) {
     screen = 'playing';
   }
-  shotApplied = true;
 }
 
 // Mute button label reflects the flag; the canvas button is drawn by render.

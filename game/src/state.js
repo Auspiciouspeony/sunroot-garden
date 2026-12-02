@@ -5,7 +5,7 @@
 import {
   BEDS, CROPS, CROP_ORDER, GOAL_COINS, GROW_MOISTURE, MOISTURE_DECAY,
   PEST_CHANCE, PLOTS_PER_BED, RAIN_CHANCE, RAIN_MOISTURE, SEASONS,
-  SEASON_BONUS, START_COINS, START_SEEDS, TOTAL_DAYS, WATER_PER_CAN,
+  SCARECROW_PEST_FACTOR, SEASON_BONUS, START_COINS, START_SEEDS, TOTAL_DAYS, WATER_PER_CAN,
   WILT_DAYS,
 } from './config.js';
 import { chance, mulberry32 } from './random.js';
@@ -48,6 +48,7 @@ export function newGame(seed) {
     beds,
     selectedSeed: 'radish',
     tool: 'seed', // 'seed' | 'can' | 'shovel'
+    scarecrow: true, // stands in the garden; aphids strike half as often
     weather: 'sunny', // 'sunny' | 'rain'
     lastRain: false,
     message: 'Pick a seed, click a bed to plant it.',
@@ -193,8 +194,8 @@ export function endDay(game) {
     }
     report.push('Rain fell overnight — every bed is watered.');
   }
-  // Pests arrive on a random growing crop.
-  if (chance(game.rand, PEST_CHANCE)) {
+  // Pests arrive on a random growing crop; the scarecrow halves the odds.
+  if (chance(game.rand, PEST_CHANCE * (game.scarecrow ? SCARECROW_PEST_FACTOR : 1))) {
     const growing = [];
     game.beds.forEach((bed, b) => bed.forEach((cell, p) => {
       if (cell.crop && !cell.wilted && !cell.pests) growing.push([b, p]);

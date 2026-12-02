@@ -1,7 +1,4 @@
 // Sunroot Garden — deterministic screenshot scenes for `?shot=<name>&seed=N`.
-// One clear job: set up a garden that shows the game at its best, so the
-// screenshots the entry hands in are real renders of real game states.
-import { CROPS, CROP_ORDER } from './config.js';
 
 // Plant a crop at a growth stage with a moisture level, directly.
 function setPlot(game, bed, plot, cropId, growth, moisture = 80) {
@@ -49,13 +46,14 @@ export function applyShot(game, input, name, seed) {
       game.beds[0][5].moisture = 12;
     });
     // The can hovers over the thirsty carrot plot.
-    input.mouse = { x: 500, y: 210, inside: true };
+    input.mouse = { x: 496, y: 259, inside: true };
     input.hover = { bed: 0, plot: 5 };
     game.message = 'Watering can in hand — this carrot is thirsty!';
     return true;
   }
   if (name === 'growth') {
-    // Day 3, Spring: young sprouts everywhere, rain just fell.
+    // Day 3, Spring: every bed planted, rain just fell, sprouts and young
+    // plants at every early stage.
     game.day = 3;
     game.weather = 'rain';
     game.lastRain = true;
@@ -72,11 +70,19 @@ export function applyShot(game, input, name, seed) {
       setPlot(game, 0, 2, 'lettuce', 0, 95);
       setPlot(game, 0, 3, 'lettuce', 1, 90);
       setPlot(game, 0, 4, 'carrot', 0, 95);
+      setPlot(game, 0, 5, 'carrot', 1, 90);
       setPlot(game, 1, 0, 'tomato', 0, 95);
       setPlot(game, 1, 1, 'tomato', 1, 90);
       setPlot(game, 1, 2, 'carrot', 1, 90);
+      setPlot(game, 1, 3, 'lettuce', 1, 92);
+      setPlot(game, 1, 4, 'radish', 1, 90);
+      setPlot(game, 1, 5, 'tomato', 0, 95);
       setPlot(game, 2, 0, 'pumpkin', 0, 95);
       setPlot(game, 2, 1, 'radish', 0, 90);
+      setPlot(game, 2, 2, 'pumpkin', 1, 88);
+      setPlot(game, 2, 3, 'carrot', 0, 95);
+      setPlot(game, 2, 4, 'lettuce', 0, 92);
+      setPlot(game, 2, 5, 'tomato', 1, 90);
     });
     game.message = 'Rain fell overnight — every bed is watered.';
     return true;

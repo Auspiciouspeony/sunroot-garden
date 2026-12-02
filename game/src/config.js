@@ -53,6 +53,7 @@ export const GROW_MOISTURE = 25; // a crop grows only above this moisture
 export const RAIN_CHANCE = 0.25;
 export const RAIN_MOISTURE = 45;
 export const PEST_CHANCE = 0.15; // a grown crop may catch aphids overnight
+export const SCARECROW_PEST_FACTOR = 0.5; // aphids strike half as often while the scarecrow stands
 export const WILT_DAYS = 2; // dry days in a row before a crop wilts
 
 export const SEASON_BONUS = 2; // selling price multiplier in the crop's season
