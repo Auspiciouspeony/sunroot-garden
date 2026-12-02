@@ -66,4 +66,8 @@ export const sfx = {
   day() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.16, 'triangle', 0.1)); },
   rain() { splash(); splash(); },
   click() { tone(440, 0, 0.05, 'triangle', 0.07); },
+  // Quest complete: a rising little fanfare, brighter than the day jingle.
+  quest() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.08, 0.18, 'triangle', 0.12)); },
+  // Golden sprout: a bright two-note chime.
+  gold() { tone(1047, 0, 0.12, 'sine', 0.12); tone(1568, 0.09, 0.2, 'sine', 0.1); },
 };

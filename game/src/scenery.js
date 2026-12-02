@@ -1,7 +1,8 @@
 // Sunroot Garden — scenery.
 // One clear job: everything that makes the plot of land read as a garden
 // rather than a lawn: the sky, the grass, the pond, the stone path, the
-// flower border and the scarecrow that guards the beds from aphids.
+// flower border, the bee that works the flowers, and the scarecrow that
+// guards the beds from aphids.
 import { W, H } from './dimensions.js';
 
 function ellipse(ctx, x, y, rx, ry) {
@@ -241,11 +242,12 @@ export function drawScarecrow(ctx, t) {
   ctx.fillText('the scarecrow — aphids strike half as often', 1264, y + 78);
 }
 
-// Butterflies drifting over the flowers.
+// Butterflies drifting over the flowers, plus a bee working its way
+// from bloom to bloom along the flower border.
 export function drawButterflies(ctx, t) {
-  const wings = ['#ff9d6b', '#c9a7ff'];
-  for (let i = 0; i < 2; i++) {
-    const bx = 800 + i * 260 + Math.sin(t / 1600 + i * 3) * 40;
+  const wings = ['#ff9d6b', '#c9a7ff', '#ffd94d'];
+  for (let i = 0; i < 3; i++) {
+    const bx = 800 + i * 200 + Math.sin(t / 1600 + i * 3) * 40;
     const by = 500 + Math.cos(t / 1100 + i * 2) * 14;
     const flap = Math.sin(t / 90 + i) * 0.7;
     ctx.fillStyle = wings[i];
@@ -258,4 +260,20 @@ export function drawButterflies(ctx, t) {
     ctx.fill();
     ctx.restore();
   }
+  // The bee: a striped body bobbing between the flowers, wings a blur.
+  const bx = 830 + ((t / 22) % 380);
+  const by = 556 + Math.sin(t / 500) * 10;
+  const bob = Math.sin(t / 130) * 2;
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.ellipse(bx - 2, by - 7 + bob, 6, 3, -0.5, 0, Math.PI * 2);
+  ctx.ellipse(bx + 3, by - 7 + bob, 6, 3, 0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f2c14e';
+  ctx.beginPath();
+  ctx.ellipse(bx, by + bob, 7, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2b2b2b';
+  ctx.fillRect(bx - 3, by - 5 + bob, 2.5, 10);
+  ctx.fillRect(bx + 1, by - 5 + bob, 2.5, 10);
 }

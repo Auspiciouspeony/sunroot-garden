@@ -1,15 +1,16 @@
 // Sunroot Garden — all canvas drawing.
 // One clear job: turn the game state into the picture. The beds are the
 // hero: three wooden raised beds, big enough to read every crop at every
-// stage. Around them sit the HUD (coins and the 600-coin goal), the seed
-// and harvest inventories, the season calendar, and the garden itself —
-// pond, stone path, flower border and the scarecrow. Plants live in
-// plants.js, scenery in scenery.js; this file frames them.
+// stage. Around them sit the HUD (coins and the 700-coin goal), the seed
+// and harvest inventories, the season calendar, the daily-quest board,
+// and the garden itself — pond, stone path, flower border and the
+// scarecrow. Plants live in plants.js, scenery in scenery.js; this file
+// frames them. Floating "+N" popups rise over the plot that earned them.
 import {
   BEDS, CROPS, CROP_ORDER, GOAL_COINS, PLOTS_PER_BED, SEASONS, TOTAL_DAYS,
 } from './config.js';
 import { W, H } from './dimensions.js';
-import { growthStage, score, seasonOf, sellPrice } from './state.js';
+import { growthStage, questProgress, questText, score, seasonOf, sellPrice } from './state.js';
 import { isMuted } from './audio.js';
 import { drawPlant } from './plants.js';
 import {
@@ -120,6 +121,7 @@ function drawSoil(ctx, rect, moisture) {
   ctx.arc(rect.x + rect.w - 18, rect.y + 16, 2.5, 0, Math.PI * 2);
   ctx.fill();
   if (moisture < 25) {
+    // Dry cracks.
     ctx.strokeStyle = 'rgba(50,28,10,0.55)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -129,6 +131,7 @@ function drawSoil(ctx, rect, moisture) {
     ctx.stroke();
   }
   if (moisture >= 70) {
+    // Wet glisten.
     ctx.fillStyle = 'rgba(140,200,255,0.5)';
     ctx.beginPath();
     ctx.arc(rect.x + rect.w - 14, rect.y + 14, 4, 0, Math.PI * 2);
@@ -269,6 +272,56 @@ function drawCalendar(ctx, game) {
   }
 }
 
+// The quest board: a wooden sign in the garden band with today's job,
+// its progress and its reward. It is the game's second goal, next to
+// the season's coin target.
+function drawQuestBoard(ctx, game, t) {
+  const x = 720;
+  const y = 420;
+  const w = 300;
+  const h = 80;
+  const quest = game.quest;
+  // Sign posts.
+  ctx.fillStyle = '#6b4f2a';
+  ctx.fillRect(x + 24, y + h - 6, 8, 22);
+  ctx.fillRect(x + w - 32, y + h - 6, 8, 22);
+  // Board.
+  ctx.fillStyle = '#8a6b3a';
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fill();
+  ctx.fillStyle = '#fff8d0';
+  roundRect(ctx, x + 5, y + 5, w - 10, h - 10, 8);
+  ctx.fill();
+  ctx.fillStyle = '#2f6b33';
+  ctx.font = FONT(12, true);
+  ctx.textAlign = 'left';
+  ctx.fillText("⭐ TODAY'S QUEST", x + 16, y + 24);
+  if (!quest) return;
+  ctx.fillStyle = '#23401f';
+  ctx.font = FONT(14, true);
+  ctx.fillText(questText(quest), x + 16, y + 45);
+  // Progress bar + reward.
+  const frac = quest.target > 0 ? Math.min(1, quest.progress / quest.target) : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  roundRect(ctx, x + 16, y + 54, 180, 12, 6);
+  ctx.fill();
+  ctx.fillStyle = quest.done ? '#5da854' : '#f2c14e';
+  roundRect(ctx, x + 16, y + 54, Math.max(12, 180 * frac), 12, 6);
+  ctx.fill();
+  ctx.fillStyle = '#23401f';
+  ctx.font = FONT(13, true);
+  ctx.textAlign = 'right';
+  ctx.fillText(quest.done ? '✓ done!' : `${questProgress(game)} · +${quest.reward}c`, x + w - 14, y + 65);
+  if (quest.done) {
+    // A finished quest sparkles.
+    const tw = 0.6 + 0.4 * Math.sin(t / 260);
+    ctx.fillStyle = `rgba(255,200,40,${tw})`;
+    ctx.font = FONT(16);
+    ctx.textAlign = 'left';
+    ctx.fillText('✦', x + w - 24, y + 26);
+  }
+}
+
 // The toast message as a pill under the beds, where it never collides
 // with a button.
 function drawToast(ctx, game) {
@@ -283,6 +336,73 @@ function drawToast(ctx, game) {
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.fillText(msg, x + w / 2, y + 21);
+}
+
+// Floating popups: "+12" over a harvested plot, "★ Golden!" over a
+// golden sprout, "Quest done!" in the middle of the garden. Each rises
+// and fades over about a second and a half.
+function drawPopups(ctx, game, layout) {
+  const now = game.fxClock;
+  for (const fx of game.fx) {
+    const age = now - fx.born;
+    if (age < 0 || age > 1500) continue;
+    const rise = (age / 1500) * 42;
+    const alpha = age < 1000 ? 1 : 1 - (age - 1000) / 500;
+    let px;
+    let py;
+    if (fx.bed === null || fx.bed === undefined) {
+      px = 640;
+      py = 300 - rise;
+    } else {
+      const rect = layout.beds[fx.bed][fx.plot];
+      px = rect.x + rect.w / 2;
+      py = rect.y + 18 - rise;
+    }
+    const color = fx.kind === 'gold' ? '#ff9d00' : fx.kind === 'quest' ? '#7ed957' : fx.kind === 'water' ? '#7ec8f7' : '#ffd94d';
+    ctx.globalAlpha = alpha;
+    ctx.font = FONT(fx.kind === 'quest' ? 19 : 17, true);
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(20,45,20,0.85)';
+    ctx.strokeText(fx.text, px, py);
+    ctx.fillStyle = color;
+    ctx.fillText(fx.text, px, py);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// First-time hints: on day 1, point a new player at the first thing to
+// do — plant a seed, then water it — and get out of the way once they
+// have done both. The hint lives inside the plot itself, so it can never
+// collide with the HUD, the bed labels or the toast.
+function drawHint(ctx, game, layout, t) {
+  if (game.day !== 1 || game.over) return;
+  const pulse = 0.6 + 0.4 * Math.sin(t / 300);
+  let text;
+  let color;
+  if (game.plantedCount === 0) {
+    text = 'Plant here!';
+    color = '#ffd94d';
+  } else if (game.wateredCount === 0) {
+    text = 'Water me!';
+    color = '#7ec8f7';
+  } else {
+    return;
+  }
+  const rect = layout.beds[0][0];
+  ctx.globalAlpha = pulse;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  roundRect(ctx, rect.x - 2, rect.y - 2, rect.w + 4, rect.h + 4, 12);
+  ctx.stroke();
+  ctx.font = FONT(13, true);
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(20,45,20,0.9)';
+  ctx.strokeText(text, rect.x + rect.w / 2, rect.y + 16);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(text, rect.x + rect.w / 2, rect.y + 16);
+  ctx.globalAlpha = 1;
 }
 
 function drawSeedCards(ctx, game, layout) {
@@ -409,7 +529,7 @@ function drawBottomBar(ctx, game, layout) {
   ctx.font = FONT(12);
   ctx.fillStyle = '#d9f2c2';
   ctx.fillText(`score ${score(game)}`, 16, 676);
-  ctx.fillText(`best ${game.best}`, 16, 694);
+  ctx.fillText(`best ${game.best} · ★ ${game.goldenCount} gold · ✓ ${game.questsDone} quests`, 16, 694);
   for (const card of layout.harvest) {
     const crop = CROPS[card.id];
     const n = game.harvest[card.id];
@@ -454,7 +574,7 @@ function drawTitle(ctx, game, t) {
   ctx.font = FONT(18);
   ctx.fillStyle = '#23401f';
   ctx.fillText('Grow a garden through Spring, Summer and Autumn —', W / 2, 232);
-  ctx.fillText('21 days to earn 600 coins from your harvests.', W / 2, 258);
+  ctx.fillText('21 days to earn 1500 coins from your harvests.', W / 2, 258);
   const lines = [
     '🌱 Pick a seed (1–5), click a bed to plant it.',
     '💧 Water with the can (Q) — dry soil stops growth.',
@@ -463,20 +583,22 @@ function drawTitle(ctx, game, t) {
     '🐛 Aphids sometimes strike — click the crop to brush them off.',
     '🎃 A scarecrow guards the beds — aphids strike half as often.',
     '⭐ A crop pays DOUBLE in its own season — plan around it!',
+    '📋 A new quest every day pays bonus coins — check the board!',
+    '✨ Golden crops sprout sometimes — worth TRIPLE at harvest!',
   ];
   ctx.font = FONT(16);
   ctx.textAlign = 'left';
-  lines.forEach((line, i) => ctx.fillText(line, 340, 300 + i * 30));
+  lines.forEach((line, i) => ctx.fillText(line, 340, 296 + i * 26));
   ctx.fillStyle = '#2f6b33';
   ctx.font = FONT(20, true);
   ctx.textAlign = 'center';
   const blink = 0.6 + 0.4 * Math.sin(t / 400);
   ctx.globalAlpha = blink;
-  ctx.fillText('Click or press Space to start digging', W / 2, 540);
+  ctx.fillText('Click or press Space to start digging', W / 2, 566);
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#5b7a4a';
   ctx.font = FONT(13);
-  ctx.fillText('Best score so far: ' + game.best, W / 2, 566);
+  ctx.fillText('Best score so far: ' + game.best, W / 2, 588);
 }
 
 function drawGameOver(ctx, game, t) {
@@ -498,15 +620,17 @@ function drawGameOver(ctx, game, t) {
     `Coins earned: ${game.earned} / ${GOAL_COINS}`,
     `Crops harvested: ${game.harvestedCount}`,
     `Crops planted: ${game.plantedCount} · beds watered: ${game.wateredCount}`,
+    `Golden crops harvested: ${game.goldenCount}`,
+    `Daily quests finished: ${game.questsDone}`,
     `Final score: ${score(game)}`,
   ];
-  stats.forEach((line, i) => ctx.fillText(line, 400, 330 + i * 32));
+  stats.forEach((line, i) => ctx.fillText(line, 400, 322 + i * 30));
   ctx.fillStyle = '#2f6b33';
   ctx.font = FONT(20, true);
   ctx.textAlign = 'center';
   const blink = 0.6 + 0.4 * Math.sin(t / 400);
   ctx.globalAlpha = blink;
-  ctx.fillText('Press Space to plant again', W / 2, 500);
+  ctx.fillText('Press Space to plant again', W / 2, 522);
   ctx.globalAlpha = 1;
 }
 
@@ -529,7 +653,10 @@ export function render(ctx, game, layout, input, screen, t) {
   drawFlowerBorder(ctx, t);
   drawScarecrow(ctx, t);
   drawButterflies(ctx, t);
+  drawQuestBoard(ctx, game, t);
+  drawHint(ctx, game, layout, t);
   drawBottomBar(ctx, game, layout);
+  drawPopups(ctx, game, layout);
   drawCanCursor(ctx, input, game, t);
   if (screen === 'title') drawTitle(ctx, game, t);
   if (screen === 'over') drawGameOver(ctx, game, t);

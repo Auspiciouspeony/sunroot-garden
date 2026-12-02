@@ -1,4 +1,4 @@
-// Sunroot Garden — tuning: crops, seasons, economy and the win goal.
+// Sunroot Garden — tuning: crops, seasons, economy, quests and the win goal.
 // One clear job: every number the rules use lives here, so balancing is
 // editing this file and nothing else.
 export const CROPS = {
@@ -41,7 +41,7 @@ export const SEASONS = [
   { id: 'Autumn', days: [15, 16, 17, 18, 19, 20, 21], color: '#e08a4c', sky: '#f7c98f' },
 ];
 export const TOTAL_DAYS = 21;
-export const GOAL_COINS = 600; // earn this much by the end of day 21 to win
+export const GOAL_COINS = 1500; // earn this much by the end of day 21 to win
 export const START_COINS = 30;
 export const START_SEEDS = { radish: 2, lettuce: 1, carrot: 1, tomato: 1, pumpkin: 0 };
 
@@ -57,3 +57,27 @@ export const SCARECROW_PEST_FACTOR = 0.5; // aphids strike half as often while t
 export const WILT_DAYS = 2; // dry days in a row before a crop wilts
 
 export const SEASON_BONUS = 2; // selling price multiplier in the crop's season
+
+// Golden crops: a planted seed sometimes sprouts gold. A golden harvest
+// pays triple — the lucky break that turns a slow day around.
+export const GOLDEN_CHANCE = 0.12;
+export const GOLDEN_MULT = 3;
+
+// Harvest streak: from the third harvest of the same day on, every
+// harvest pays a small bonus on top. Big harvest days feel rewarding.
+export const COMBO_AFTER = 2; // harvests in one day before the bonus starts
+export const COMBO_BONUS = 3; // extra coins per harvest past the streak line
+
+// Daily quests: one job per day, picked deterministically from the seed
+// and the day number. Finishing one pays bonus coins at once.
+// kind: 'plant' | 'water' | 'harvest' | 'earn' | 'crop'
+export const QUEST_POOL = [
+  { kind: 'plant', target: 3, reward: 15 },
+  { kind: 'water', target: 5, reward: 15 },
+  { kind: 'harvest', target: 3, reward: 20 },
+  { kind: 'earn', target: 40, reward: 25 },
+  { kind: 'crop', target: 2, reward: 25 },
+  { kind: 'plant', target: 5, reward: 25 },
+  { kind: 'water', target: 8, reward: 25 },
+  { kind: 'harvest', target: 5, reward: 30 },
+];

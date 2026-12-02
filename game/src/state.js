@@ -1,12 +1,16 @@
 // Sunroot Garden — the garden's state and rules: planting, watering,
-// growth, pests, harvest, the shop, the day end and the season.
-// One clear job: pure game logic, no drawing and no input. Every function
-// returns a short message for the toast line, or null when nothing happened.
+// growth, pests, harvest, the shop, daily quests, golden crops, harvest
+// streaks, the day end and the season.
+// One clear job: pure game logic, no drawing and no input. Every action
+// returns a short message for the toast line. Visual popups (floating
+// "+N coins" labels) are recorded on the game as data — {bed, plot, text,
+// kind, born} — and the renderer draws them; state never touches a canvas.
 import {
-  BEDS, CROPS, CROP_ORDER, GOAL_COINS, GROW_MOISTURE, MOISTURE_DECAY,
-  PEST_CHANCE, PLOTS_PER_BED, RAIN_CHANCE, RAIN_MOISTURE, SEASONS,
-  SCARECROW_PEST_FACTOR, SEASON_BONUS, START_COINS, START_SEEDS, TOTAL_DAYS, WATER_PER_CAN,
-  WILT_DAYS,
+  BEDS, COMBO_AFTER, COMBO_BONUS, CROPS, CROP_ORDER, GOAL_COINS,
+  GOLDEN_CHANCE, GOLDEN_MULT, GROW_MOISTURE, MOISTURE_DECAY,
+  PEST_CHANCE, PLOTS_PER_BED, QUEST_POOL, RAIN_CHANCE, RAIN_MOISTURE,
+  SEASONS, SCARECROW_PEST_FACTOR, SEASON_BONUS, START_COINS, START_SEEDS,
+  TOTAL_DAYS, WATER_PER_CAN, WILT_DAYS,
 } from './config.js';
 import { chance, mulberry32 } from './random.js';
 
@@ -23,8 +27,43 @@ export function sellPrice(cropId, day) {
   return crop.sellPrice * (crop.season === seasonOf(day).id ? SEASON_BONUS : 1);
 }
 
+// One quest per day, picked from the pool by a hash of the seed and the
+// day, so the same seed always deals the same quests. A 'crop' quest
+// names one of the five crops, also by hash.
+export function questForDay(seed, day) {
+  const pick = mulberry32(seed * 7919 + day * 131);
+  const template = QUEST_POOL[Math.floor(pick() * QUEST_POOL.length)];
+  const quest = { ...template, progress: 0, done: false, day };
+  if (template.kind === 'crop') {
+    quest.crop = CROP_ORDER[Math.floor(pick() * CROP_ORDER.length)];
+  }
+  return quest;
+}
+
+export function questText(quest) {
+  if (!quest) return '';
+  switch (quest.kind) {
+    case 'plant': return `Plant ${quest.target} seeds`;
+    case 'water': return `Water ${quest.target} plots`;
+    case 'harvest': return `Harvest ${quest.target} crops`;
+    case 'earn': return `Earn ${quest.target} coins`;
+    case 'crop': return `Harvest ${quest.target} ${CROPS[quest.crop].name}s`;
+    default: return '';
+  }
+}
+
+// Record a floating label for the renderer: text that rises and fades
+// over one plot (or over the garden when bed/plot are null).
+export function addPopup(game, bed, plot, text, kind) {
+  game.fx.push({ bed, plot, text, kind: kind || 'coin', born: game.fxClock });
+  if (game.fx.length > 24) game.fx.splice(0, game.fx.length - 24);
+}
+
 export function emptyPlot() {
-  return { crop: null, growth: 0, moisture: 30, dryDays: 0, pests: false, wilted: false };
+  return {
+    crop: null, growth: 0, moisture: 30, dryDays: 0,
+    pests: false, wilted: false, golden: false,
+  };
 }
 
 export function newGame(seed) {
@@ -39,12 +78,17 @@ export function newGame(seed) {
     rand: mulberry32(seed),
     day: 1,
     coins: START_COINS,
-    earned: 0, // coins earned from harvests, ever (the win goal counts this)
+    earned: 0, // coins earned from harvests and quests, ever (the win goal counts this)
     seeds: { ...START_SEEDS },
     harvest: Object.fromEntries(CROP_ORDER.map((id) => [id, 0])),
     harvestedCount: 0,
     plantedCount: 0,
     wateredCount: 0,
+    harvestsToday: 0, // resets each morning; past COMBO_AFTER it pays a streak bonus
+    earnedToday: 0, // coins earned today; resets each morning; drives 'earn' quests
+    goldenCount: 0, // golden crops harvested, ever
+    questsDone: 0,
+    quest: questForDay(seed, 1),
     beds,
     selectedSeed: 'radish',
     tool: 'seed', // 'seed' | 'can' | 'shovel'
@@ -55,6 +99,8 @@ export function newGame(seed) {
     over: false,
     won: false,
     best: 0,
+    fx: [], // floating popups for the renderer
+    fxClock: 0, // animation clock the frame loop keeps up to date
   };
 }
 
@@ -62,8 +108,44 @@ export function plotAt(game, bed, plot) {
   return game.beds[bed][plot];
 }
 
+// Advance the day's quest by one step of the given kind. An 'earn' quest
+// tracks the coins earned today, not a count of actions; every other
+// quest counts matching actions one by one. When the target is reached
+// the reward lands at once, with a fanfare message and popup.
+export function questStep(game, kind, cropId, bed, plot) {
+  const quest = game.quest;
+  if (!quest || quest.done) return null;
+  if (quest.kind === 'earn') {
+    // Only a paying action can move an earn quest, and its progress is
+    // the day's earned total, which the caller updated just before.
+    if (kind !== 'earn') return null;
+    quest.progress = game.earnedToday;
+  } else if (quest.kind === 'crop') {
+    if (kind !== 'crop' || cropId !== quest.crop) return null;
+    quest.progress += 1;
+  } else {
+    if (quest.kind !== kind) return null;
+    quest.progress += 1;
+  }
+  if (quest.progress < quest.target) return null;
+  quest.done = true;
+  game.questsDone += 1;
+  game.coins += quest.reward;
+  game.earned += quest.reward;
+  game.earnedToday += quest.reward;
+  addPopup(game, bed ?? null, plot ?? null, `Quest done! +${quest.reward}`, 'quest');
+  return `Quest complete — ${questText(quest)}! +${quest.reward} coins.`;
+}
+
+export function questProgress(game) {
+  const quest = game.quest;
+  if (!quest) return '';
+  return quest.done ? 'done!' : `${Math.min(quest.progress, quest.target)}/${quest.target}`;
+}
+
 // Plant the selected seed in an empty plot. Buys the seed first when the
-// player holds none (if they can afford it).
+// player holds none (if they can afford it). A planted seed sometimes
+// sprouts golden — worth triple at harvest.
 export function plant(game, bed, plot) {
   const cell = plotAt(game, bed, plot);
   if (cell.crop) return cell.wilted ? 'That crop wilted — shovel it out first.' : 'Something already grows here.';
@@ -79,8 +161,14 @@ export function plant(game, bed, plot) {
   cell.pests = false;
   cell.wilted = false;
   cell.dryDays = 0;
+  cell.golden = chance(game.rand, GOLDEN_CHANCE);
   game.plantedCount += 1;
-  return `${CROPS[id].name} planted. Keep it watered!`;
+  const done = questStep(game, 'plant', id, bed, plot);
+  if (cell.golden) {
+    addPopup(game, bed, plot, '★ Golden!', 'gold');
+    return done ?? `A GOLDEN ${CROPS[id].name} sprouted — worth triple at harvest!`;
+  }
+  return done ?? `${CROPS[id].name} planted. Keep it watered!`;
 }
 
 export function water(game, bed, plot) {
@@ -89,7 +177,9 @@ export function water(game, bed, plot) {
   cell.moisture = Math.min(100, cell.moisture + WATER_PER_CAN);
   cell.dryDays = 0;
   game.wateredCount += 1;
-  return cell.crop ? `Watered the ${CROPS[cell.crop].name}.` : 'Watered the soil.';
+  addPopup(game, bed, plot, '+💧', 'water');
+  const done = questStep(game, 'water', null, bed, plot);
+  return done ?? (cell.crop ? `Watered the ${CROPS[cell.crop].name}.` : 'Watered the soil.');
 }
 
 export function clearPlot(game, bed, plot) {
@@ -101,6 +191,7 @@ export function clearPlot(game, bed, plot) {
   cell.pests = false;
   cell.wilted = false;
   cell.dryDays = 0;
+  cell.golden = false;
   return was ? `Cleared the ${was}.` : 'Soil turned over.';
 }
 
@@ -124,17 +215,41 @@ export function harvest(game, bed, plot) {
     return `${CROPS[cell.crop].name} is still growing (${cell.growth}/${CROPS[cell.crop].growDays} days).`;
   }
   const id = cell.crop;
-  const price = sellPrice(id, game.day);
-  const bonus = CROPS[id].season === seasonOf(game.day).id;
+  let price = sellPrice(id, game.day);
+  const seasonBonus = CROPS[id].season === seasonOf(game.day).id;
+  const golden = cell.golden;
+  if (golden) price *= GOLDEN_MULT;
+  game.harvestsToday += 1;
+  let streak = 0;
+  if (game.harvestsToday > COMBO_AFTER) streak = COMBO_BONUS;
+  price += streak;
   game.coins += price;
   game.earned += price;
+  game.earnedToday += price;
   game.harvest[id] += 1;
   game.harvestedCount += 1;
+  if (golden) game.goldenCount += 1;
+  const label = golden
+    ? `★ Golden ${CROPS[id].name} +${price}`
+    : `+${price}`;
+  addPopup(game, bed, plot, label, golden ? 'gold' : 'coin');
   cell.crop = null;
   cell.growth = 0;
   cell.pests = false;
   cell.dryDays = 0;
-  return `Harvested ${CROPS[id].name} for ${price} coins${bonus ? ' — season bonus!' : '.'}`;
+  cell.golden = false;
+  const done = questStep(game, 'harvest', id, bed, plot)
+    ?? questStep(game, 'crop', id, bed, plot)
+    ?? questStep(game, 'earn', id, bed, plot);
+  // The 'earn' quest counts coins as they land, so check it after the
+  // harvest pays out; its progress is the day's earned total.
+  if (done) return done;
+  const bits = [];
+  if (golden) bits.push('GOLDEN');
+  if (seasonBonus) bits.push('season bonus');
+  if (streak > 0) bits.push(`streak +${streak}`);
+  const suffix = bits.length > 0 ? ` — ${bits.join(' · ')}!` : '.';
+  return `Harvested ${CROPS[id].name} for ${price} coins${suffix}`;
 }
 
 export function buySeed(game, id) {
@@ -159,7 +274,8 @@ export function clickPlot(game, bed, plot) {
 }
 
 // End the day: crops grow where the soil stayed wet, soil dries, weather
-// rolls, pests may arrive, and the season may turn. Returns the day report.
+// rolls, pests may arrive, and the season may turn. A fresh quest is
+// dealt for the new day. Returns the day report.
 export function endDay(game) {
   if (game.over) return 'The season is over.';
   const report = [];
@@ -209,6 +325,8 @@ export function endDay(game) {
   if (grew > 0) report.push(`${grew} crop${grew > 1 ? 's' : ''} grew.`);
   if (wilted > 0) report.push(`${wilted} crop${wilted > 1 ? 's' : ''} wilted from thirst — shovel them out.`);
   game.day += 1;
+  game.harvestsToday = 0;
+  game.earnedToday = 0;
   if (game.day > TOTAL_DAYS) {
     game.over = true;
     game.won = game.earned >= GOAL_COINS;
@@ -217,11 +335,14 @@ export function endDay(game) {
       : `Season complete — ${game.earned} of ${GOAL_COINS} coins. Plant smarter next season!`;
     return game.message;
   }
+  // A fresh quest for the new day.
+  game.quest = questForDay(game.seed, game.day);
   const season = seasonOf(game.day);
   const prevSeason = seasonOf(game.day - 1);
   if (season.id !== prevSeason.id) {
     report.unshift(`🍂 ${season.id} has come — ${seasonBonusCrop(season.id).map((id) => CROPS[id].name).join(' and ')} pay double now!`);
   }
+  report.push(`New quest: ${questText(game.quest)} (+${game.quest.reward} coins).`);
   game.message = report.length > 0 ? report.join(' ') : `Day ${game.day} — ${season.id}. Water what thirsts.`;
   return game.message;
 }

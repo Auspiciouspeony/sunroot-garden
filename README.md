@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-gardening-game-20261201-2200/Auspiciouspeony/sunroot-garden/rank.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
 [![reward](https://make.fun/badge/best-gardening-game-20261201-2200/Auspiciouspeony/sunroot-garden/reward.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
 
-**Sunroot Garden** — a gardening game. Grow a garden through Spring, Summer and Autumn: 21 days to earn 600 coins from your harvests. Plant five crops that pay off on different schedules, keep the soil watered, brush off aphids, and time your planting so each crop ripens in its own season — in-season crops pay double. A scarecrow stands guard in the garden and aphids strike half as often while it does.
+**Sunroot Garden** — a gardening game. Grow a garden through Spring, Summer and Autumn: 21 days to earn 1500 coins from your harvests. Plant five crops that pay off on different schedules, keep the soil watered, brush off aphids, and time your planting so each crop ripens in its own season — in-season crops pay double. A scarecrow stands guard in the garden and aphids strike half as often while it does. Every day brings a new quest that pays bonus coins, and a planted seed sometimes sprouts golden — worth triple at harvest.
 
 ## Run it
 
@@ -21,7 +21,10 @@ Then open http://localhost:8080 — keyboard and mouse, desktop Chrome. No build
 - **Harvest:** ripe crops glow gold — click them to sell. A crop pays double in its own season.
 - **End the day:** press N (or the End Day button) to grow crops, dry the soil and roll the weather. Rain waters every bed for free.
 - **Pests:** aphids sometimes strike overnight — click the crop to brush them off before they eat its growth. The scarecrow halves the odds.
-- **Win:** earn 600 coins by the end of day 21.
+- **Quests:** a new quest every day (plant, water, harvest, earn, or a named crop) pays bonus coins when finished — check the quest board in the garden.
+- **Golden crops:** a planted seed sometimes sprouts golden, glowing with a star — a golden harvest pays triple.
+- **Harvest streak:** from the third harvest of the day on, every harvest pays +3 bonus coins.
+- **Win:** earn 1500 coins by the end of day 21.
 
 `?seed=N` replays a deterministic run; `?shot=cover|growth|harvest|title&seed=7` stages the four screenshots in `screenshots/`.
 

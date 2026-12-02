@@ -1,6 +1,7 @@
 // Sunroot Garden — boot and the frame loop.
 // One clear job: own the canvas, the screen state (title / playing /
-// game over), the best score, and the deterministic `?shot=` scenes.
+// game over), the best score, the animation clock the popups read, and
+// the deterministic `?shot=` scenes.
 // The game is exposed as window.__sunroot so the headless playtest driver
 // can read the live state and prove the game plays.
 import { computeLayout, render, W, H } from './render.js';
@@ -96,6 +97,13 @@ window.__shotReady = false;
 let firstFrame = true;
 
 function frame(t) {
+  // The animation clock: state actions stamp popups with it, the
+  // renderer ages them against it. Spent popups are dropped here so the
+  // list never grows between frames.
+  game.fxClock = t;
+  if (game.fx.length > 0) {
+    game.fx = game.fx.filter((fx) => t - fx.born < 1500);
+  }
   render(ctx, game, layout, input, screen, t);
   if (firstFrame) {
     firstFrame = false;

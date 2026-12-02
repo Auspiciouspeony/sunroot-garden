@@ -51,7 +51,9 @@ export function createInput(game, layout, hooks) {
     const msg = clickPlot(gameState, bed, plot);
     gameState.message = msg;
     const after = JSON.stringify([gameState.coins, gameState.harvestedCount]);
-    if (msg.includes('Harvested')) sfx.harvest();
+    if (msg.includes('Quest complete')) sfx.quest();
+    else if (msg.includes('GOLDEN')) sfx.gold();
+    else if (msg.includes('Harvested')) sfx.harvest();
     else if (msg.includes('Watered')) sfx.water();
     else if (msg.includes('planted')) sfx.plant();
     else if (msg.includes('Aphids')) sfx.click();
